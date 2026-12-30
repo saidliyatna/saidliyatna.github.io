@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيل دخول المشرف · صيدلية دكتور سامح مكي</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#08282d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/admin.css">
+<link rel="icon" href="/assets/img/favicon.png" type="image/png">
+</head>
+<body class="auth-body">
+<main class="auth-wrap">
+  <div class="auth-brand">
+    <img src="/assets/img/logo-mark-light.png" alt="" width="46" height="46">
+    <div>
+      <strong>صيدلية دكتور سامح مكي</strong>
+      <span>لوحة التحكم</span>
+    </div>
+  </div>
+
+  <section class="auth-card">
+    <h1>تسجيل دخول المشرف</h1>
+    <p class="auth-sub">الدخول مخصّص لحساب الصيدلية فقط. كل التحقق من البريد وكلمة السر بيحصل على الخادم، ومفيش أي كلمة سر مخزّنة في صفحات الموقع.</p>
+
+    <div id="auth-notice" class="auth-notice" hidden></div>
+
+    <form id="auth-form" autocomplete="on" novalidate>
+      <label for="email">البريد الإلكتروني</label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="username" required placeholder="name@example.com">
+      <label for="password">كلمة السر</label>
+      <div class="auth-pass">
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="••••••••">
+        <button type="button" id="toggle-pass" class="auth-eye" aria-label="إظهار كلمة السر">إظهار</button>
+      </div>
+      <div id="auth-error" class="auth-error" role="alert" hidden></div>
+      <button type="submit" class="auth-submit" id="auth-submit">دخول</button>
+      <button type="button" id="forgot" class="auth-link">نسيت كلمة السر؟</button>
+    </form>
+
+    <div id="auth-demo" class="auth-demo" hidden>
+      <p><b>تسجيل الدخول لسه مش مفعّل.</b> الحساب هيتفعّل لحظة ربط قاعدة البيانات (المرحلة الثانية). لحد ساعتها اللوحة شغالة ببيانات تجريبية ومفتوحة لأي حد عنده اللينك، فمتحطهاش في إعلان ولا تشاركها.</p>
+      <a class="auth-submit" href="/admin/">افتح اللوحة (وضع تجريبي)</a>
+    </div>
+
+    <p class="auth-foot"><a href="/">رجوع للمتجر</a></p>
+  </section>
+</main>
+
+<script type="module">
+import { authConfigured, signIn, getProfile, signOut, sendReset, ALLOWED_ROLES, ROLE_LABELS } from "/assets/js/auth.js";
+
+const form = document.getElementById("auth-form");
+const notice = document.getElementById("auth-notice");
+const errBox = document.getElementById("auth-error");
+const demoBox = document.getElementById("auth-demo");
+const submit = document.getElementById("auth-submit");
+const params = new URLSearchParams(location.search);
+const next = params.get("next") || "/admin/";
+
+function showError(msg) {
+  errBox.textContent = msg;
+  errBox.hidden = false;
+}
+function clearError() { errBox.hidden = true; errBox.textContent = ""; }
+
+if (params.get("err") === "denied") {
+  showError("الحساب ده مش مسجّل كموظف مفعّل في الصيدلية. كلّم المالك يضيفك بالدور المناسب.");
+}
+
+if (!authConfigured()) {
+  form.hidden = true;
+  demoBox.hidden = false;
+} else {
+  // لو داخل بالفعل بجلسة صالحة، ودّيه للوحة على طول
+  (async () => {
+    const p = await getProfile();
+    if (p && p.active !== false && ALLOWED_ROLES.includes(p.role)) location.replace(next);
+  })();
+}
+
+document.getElementById("toggle-pass").addEventListener("click", () => {
+  const inp = document.getElementById("password");
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  document.getElementById("toggle-pass").textContent = show ? "إخفاء" : "إظهار";
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearError();
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  if (!email || !password) return showError("اكتب البريد وكلمة السر.");
+  submit.disabled = true;
+  submit.textContent = "جارٍ التحقق…";
+  const r = await signIn(email, password);
+  if (!r.ok) {
+    submit.disabled = false;
+    submit.textContent = "دخول";
+    const m = (r.error || "").toLowerCase();
+    if (m.includes("invalid") || r.status === 400) showError("البريد أو كلمة السر غلط.");
+    else if (m.includes("confirm")) showError("لازم تأكيد البريد أولًا من الرسالة اللي وصلتلك.");
+    else showError("تعذّر تسجيل الدخول. جرّب تاني.");
+    return;
+  }
+  const p = await getProfile(r.session);
+  if (!p || p.active === false || !ALLOWED_ROLES.includes(p.role)) {
+    await signOut();
+    submit.disabled = false;
+    submit.textContent = "دخول";
+    showError("الحساب ده مش مسجّل كموظف مفعّل في الصيدلية.");
+    return;
+  }
+  submit.textContent = "تم الدخول ✓";
+  location.replace(next);
+});
+
+document.getElementById("forgot").addEventListener("click", async () => {
+  clearError();
+  const email = document.getElementById("email").value.trim();
+  if (!email) return showError("اكتب بريدك الأول، وبعدين اضغط «نسيت كلمة السر؟».");
+  const r = await sendReset(email);
+  notice.hidden = false;
+  notice.textContent = r.ok
+    ? "بعتنالك رسالة فيها رابط إعادة تعيين كلمة السر على " + email + " — شوف بريدك."
+    : "مش قادرين نبعت رسالة دلوقتي. اتأكد من البريد أو جرّب بعد شوية.";
+});
+</script>
+</body>
+</html>
