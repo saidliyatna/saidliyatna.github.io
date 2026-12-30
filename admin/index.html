@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة التحكم · صيدلية دكتور سامح مكي</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#08282d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/admin.css">
+<link rel="icon" href="/assets/img/favicon.png" type="image/png">
+</head>
+<body>
+<div class="adm">
+  <aside class="side">
+    <div class="brand"><img src="/assets/img/logo-mark-light.png" alt="" width="30" height="30"> صيدلية دكتور سامح مكي · الإدارة</div>
+    <nav id="adm-nav" aria-label="أقسام لوحة التحكم"></nav>
+    <div id="auth-box" class="side-auth"></div>
+  </aside>
+  <main class="main" id="adm-app"></main>
+</div>
+<div id="toasts"></div>
+<script type="module">
+import { guardAdmin, signOut, ROLE_LABELS } from "/assets/js/auth.js";
+const box = document.getElementById("auth-box");
+const g = await guardAdmin();
+if (g.mode === "demo") {
+  box.innerHTML = '<div class="side-note"><b>وضع تجريبي.</b> اللوحة مفتوحة بدون تسجيل دخول لحد ما يتفعّل حساب المشرف. البيانات هنا وهمية.</div>';
+} else if (g.mode === "ok") {
+  const name = g.profile.full_name || (g.session.user && g.session.user.email) || "مستخدم";
+  const role = ROLE_LABELS[g.profile.role] || g.profile.role;
+  box.innerHTML = '<div class="side-user"><span class="su-name">' + name + '</span><span class="su-role">' + role + '</span></div><button id="logout" class="side-logout">تسجيل خروج</button>';
+  document.getElementById("logout").addEventListener("click", async () => {
+    await signOut();
+    location.replace("/admin/login.html");
+  });
+}
+</script>
+<script type="module" src="/assets/js/admin.js"></script>
+</body>
+</html>
